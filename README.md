@@ -20,6 +20,21 @@ abstraction keeps a future public native controller isolated from the rest of
 the app. In this fallback, the target and min/max controls describe Dimmer's
 **effective overlay level**, not a physical panel-backlight percentage.
 
+## Install with Homebrew
+
+```bash
+brew install --cask variablethe/tap/dimmer
+```
+
+The [release ZIP](https://github.com/VariableThe/Dimmer/releases/latest) supports
+Apple silicon and Intel Macs running macOS 14 or later. It is ad-hoc signed,
+not notarized by Apple. macOS may block the downloaded app on first launch.
+Only the companion app is installed. The Raycast development extension is separate.
+
+To build and verify the same universal archive locally, run
+`bash Scripts/build-app.sh --archive` on a Mac with Xcode. The result is
+`build/Dimmer.zip`. CI uploads this ZIP for manual release; it does not publish it.
+
 ## Use it with Raycast
 
 1. Build and install the companion application in `/Applications`:
