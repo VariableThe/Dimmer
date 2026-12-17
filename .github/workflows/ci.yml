@@ -41,7 +41,7 @@ jobs:
         run: bash Scripts/build-app.sh --archive
 
       - name: Upload the tested ZIP for manual release
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: Dimmer-macOS
           path: build/Dimmer.zip
