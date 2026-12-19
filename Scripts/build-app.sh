@@ -19,11 +19,14 @@ fi
 mkdir -p "$app_path/Contents/MacOS"
 executable="$app_path/Contents/MacOS/Dimmer"
 if [[ ${1:-} == --archive ]]; then
-    swift build -c release --arch arm64
-    swift build -c release --arch x86_64
-    arm="$(swift build -c release --arch arm64 --show-bin-path)"
-    intel="$(swift build -c release --arch x86_64 --show-bin-path)"
-    lipo -create "$arm/Dimmer" "$intel/Dimmer" -output "$executable"
+    # Newer SwiftPM versions use one products directory for every
+    # architecture, so copy each executable out before building the next.
+    for arch in arm64 x86_64; do
+        swift build -c release --arch "$arch"
+        binary_dir="$(swift build -c release --arch "$arch" --show-bin-path)"
+        cp "$binary_dir/Dimmer" "$stage/Dimmer-$arch"
+    done
+    lipo -create "$stage/Dimmer-arm64" "$stage/Dimmer-x86_64" -output "$executable"
     chmod +x "$executable"
 else
     swift build --disable-sandbox -c release
@@ -52,7 +55,10 @@ if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
     test "$GITHUB_REF_NAME" = "v$version"
 fi
 test -x "$app/Contents/MacOS/Dimmer"
-lipo "$app/Contents/MacOS/Dimmer" -verify_arch arm64 x86_64
+# Newer lipo versions reject more than one architecture per -verify_arch.
+for arch in arm64 x86_64; do
+    lipo "$app/Contents/MacOS/Dimmer" -verify_arch "$arch"
+done
 codesign --verify --strict --all-architectures "$app"
 
 mv "$stage/Dimmer.zip" build/Dimmer.zip
