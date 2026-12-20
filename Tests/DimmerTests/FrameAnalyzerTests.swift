@@ -124,6 +124,15 @@ struct FrameAnalyzerTests {
         #expect(mismatches.isEmpty)
     }
 
+    @Test
+    func srgbLookupTableIsBitIdenticalToPowConversion() throws {
+        let table = FrameAnalyzer.srgbToLinearTable
+        try #require(table.count == 256)
+
+        let mismatches = (0...255).filter { table[$0].bitPattern != referenceLinear(UInt8($0)).bitPattern }
+        #expect(mismatches.isEmpty)
+    }
+
     private func analyzeUniformPixels(blue: UInt8, green: UInt8, red: UInt8) throws -> FrameAnalysis {
         let buffer = try makeBGRABuffer(width: 2, height: 2) { _, _ in (blue, green, red) }
         return try #require(analyzer.analyze(pixelBuffer: buffer))

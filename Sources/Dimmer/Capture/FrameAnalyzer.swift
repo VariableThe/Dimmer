@@ -37,6 +37,7 @@ struct FrameAnalyzer: Sendable {
         guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else { return nil }
         let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
         let pixels = baseAddress.assumingMemoryBound(to: UInt8.self)
+        let linear = Self.srgbToLinearTable
         var luminances: [Double] = []
         luminances.reserveCapacity(width * height)
 
@@ -47,9 +48,9 @@ struct FrameAnalyzer: Sendable {
                 // ScreenCaptureKit emits BGRA as requested by
                 // ScreenCaptureManager. Convert sRGB to linear light before
                 // applying Rec. 709 relative-luminance coefficients.
-                let blue = srgbToLinear(Double(pixel[0]) / 255)
-                let green = srgbToLinear(Double(pixel[1]) / 255)
-                let red = srgbToLinear(Double(pixel[2]) / 255)
+                let blue = linear[Int(pixel[0])]
+                let green = linear[Int(pixel[1])]
+                let red = linear[Int(pixel[2])]
                 luminances.append((0.2126 * red) + (0.7152 * green) + (0.0722 * blue))
             }
         }
@@ -105,7 +106,12 @@ struct FrameAnalyzer: Sendable {
         return sortedValues[lowerIndex] + ((sortedValues[upperIndex] - sortedValues[lowerIndex]) * interpolation)
     }
 
-    private func srgbToLinear(_ component: Double) -> Double {
+    /// Linear-light value of every 8-bit sRGB channel value, computed once
+    /// with `srgbToLinear` so the per-pixel loop does not call `pow`. Each
+    /// entry is exactly the direct conversion of that value.
+    static let srgbToLinearTable: [Double] = (0...255).map { srgbToLinear(Double($0) / 255) }
+
+    private static func srgbToLinear(_ component: Double) -> Double {
         component <= 0.04045
             ? component / 12.92
             : pow((component + 0.055) / 1.055, 2.4)
