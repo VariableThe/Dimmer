@@ -38,13 +38,17 @@ jobs:
         run: swift test --parallel
 
       - name: Build and verify the universal release archive
-        run: bash Scripts/build-app.sh --archive
+        run: |
+          bash Scripts/build-app.sh --archive
+          cd build && shasum -a 256 Dimmer.zip > Dimmer.zip.sha256
 
-      - name: Upload the tested ZIP for manual release
+      - name: Upload the tested ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Dimmer-macOS
-          path: build/Dimmer.zip
+          path: |
+            build/Dimmer.zip
+            build/Dimmer.zip.sha256
           if-no-files-found: error
 
   raycast-extension:
@@ -70,3 +74,31 @@ jobs:
       - name: Build extension
         working-directory: raycast-extension
         run: npm run build
+
+  publish:
+    name: Publish the tested archive
+    needs: [build-and-test, raycast-extension]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Dimmer-macOS
+      - name: Publish a stable release from main without replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          status="$(gh api "repos/$GH_REPO/compare/main...$GITHUB_REF_NAME" --jq .status)"
+          if [[ "$status" != identical && "$status" != behind ]]; then
+            echo "$GITHUB_REF_NAME is not on main." >&2
+            exit 1
+          fi
+          asset=Dimmer.zip
+          sha256sum --check "$asset.sha256"
+          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" \
+            --verify-tag --generate-notes --title "Dimmer ${GITHUB_REF_NAME#v}"
