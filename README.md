@@ -33,7 +33,12 @@ Only the companion app is installed. The Raycast development extension is separa
 
 To build and verify the same universal archive locally, run
 `bash Scripts/build-app.sh --archive` on a Mac with Xcode. The result is
-`build/Dimmer.zip`. CI uploads this ZIP for manual release; it does not publish it.
+`build/Dimmer.zip`.
+
+To release: update the version in `Resources/Info.plist`, merge to main,
+then push a matching `vX.Y.Z` tag. CI tests the tag, publishes the ZIP with its
+SHA-256, and the [Homebrew tap](https://github.com/VariableThe/homebrew-tap)
+picks it up within six hours.
 
 ## Use it with Raycast
 
